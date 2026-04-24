@@ -39,3 +39,15 @@
 
 # debug information files
 *.dwo
+# PlatformIO
+.pio/
+.vscode/.pio/
+
+# Build files
+*.log
+*.bin
+*.elf
+
+# OS
+.DS_Store
+Thumbs.db
