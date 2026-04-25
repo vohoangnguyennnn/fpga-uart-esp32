@@ -215,14 +215,20 @@ assign {led3, led2, led1, led0} = led;
 
 ## ESP32 Firmware
 
-The ESP32 firmware uses UART2 via `HardwareSerial`:
+The ESP32 firmware is built with [PlatformIO](https://platformio.org/) using the Arduino framework. It uses UART2 via `HardwareSerial` to transmit command bytes to the FPGA:
 
 ```cpp
 HardwareSerial SerialPort(2);
 SerialPort.begin(115200, SERIAL_8N1, 16, 17);
 ```
 
-It sends a repeating list of command bytes to the FPGA:
+### ESP32 UART TX Operation
+
+The ESP32 acts as the transmitter in this one-way communication link. GPIO17 is configured as UART2 TX and continuously sends 8-bit command frames to the FPGA at 115200 baud. Each frame is serialized by the ESP32 hardware UART peripheral into a standard 8N1 format (start bit, 8 data bits LSB-first, stop bit) before being driven onto the TX line.
+
+![ESP32 UART TX](docs/uart_tx_esp32.png)
+
+The firmware loops through a predefined list of command bytes, sending one byte per second to the FPGA:
 
 ```cpp
 const uint8_t patterns[] = {
@@ -255,6 +261,7 @@ Bit:   7   6   5   4   3   2   1   0
      +---------------+---------------+
         rx_data[7:4]    rx_data[3:0]
 ```
+
 
 ![Command Protocol Diagram](docs/command_format.png)
 
@@ -330,13 +337,6 @@ led[3:0]:                      updated LED state
 │   ├── command_decoder.v
 │   └── uart_top.v
 ├── docs/
-│   ├── system_architecture.png
-│   ├── uart_rx_fsm.png
-│   ├── uart_timing.png
-│   ├── command_format.png
-│   ├── data_flow.png
-│   ├── diagram.png
-│   └── uart_tx_esp32.png
 ├── LICENSE
 └── README.md
 ```
@@ -353,13 +353,42 @@ led[3:0]:                      updated LED state
 
 ### 1. Flash the ESP32
 
-From the ESP32 project directory:
+#### Prerequisites
+
+- [PlatformIO CLI](https://docs.platformio.org/en/latest/core/installation/index.html) or [PlatformIO IDE](https://platformio.org/install/ide) (VS Code extension)
+- USB cable connected to the ESP32 development board
+
+#### Project Configuration
+
+The PlatformIO project is pre-configured in `esp32/platformio.ini`:
+
+```ini
+[env:esp32dev]
+platform = espressif32
+board = esp32dev
+framework = arduino
+monitor_speed = 115200
+```
+
+#### Build, Upload, and Monitor
+
+Using PlatformIO CLI from the project root:
 
 ```bash
 cd esp32
-pio run --target upload
-pio device monitor
+pio run                    # Build the firmware
+pio run --target upload    # Upload to ESP32
+pio device monitor         # Open serial monitor (115200 baud)
 ```
+
+Or build and upload in one step:
+
+```bash
+cd esp32
+pio run --target upload && pio device monitor
+```
+
+> **Using PlatformIO IDE (VS Code):** Open the `esp32/` folder in VS Code with the PlatformIO extension installed. Use the toolbar buttons at the bottom: **Build** (✓), **Upload** (→), and **Serial Monitor** (plug icon).
 
 The serial monitor should show transmitted command bytes:
 
@@ -370,6 +399,14 @@ Sent: 0x11
 Sent: 0x12
 ...
 ```
+
+#### Troubleshooting
+
+| Issue | Solution |
+| ----- | -------- |
+| Upload port not detected | Check USB connection; install [CP210x](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers) or [CH340](http://www.wch-ic.com/downloads/CH341SER_ZIP.html) USB driver |
+| Upload fails with timeout | Hold the **BOOT** button on ESP32 during upload |
+| Serial monitor shows garbage | Verify `monitor_speed = 115200` matches the firmware baud rate |
 
 ### 2. Build and Program the FPGA
 
