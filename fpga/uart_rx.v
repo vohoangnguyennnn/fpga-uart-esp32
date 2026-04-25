@@ -1,16 +1,12 @@
 `timescale 1ns/1ps
 
-
-// fpga based rx code
 module uart_rx(
     input  wire clk,
     input  wire rst_n,
     input  wire uart_rx,
 
-    output reg led0,
-    output reg led1,
-    output reg led2,
-    output reg led3
+    output reg [7:0] rx_data,
+    output reg       rx_valid
 );
 
     localparam CLK_FREQ = 50_000_000;
@@ -20,7 +16,6 @@ module uart_rx(
 
     reg [9:0] clk_cnt;
     reg [2:0] bit_idx;
-    reg [7:0] rx_data;
     reg [1:0] state;
     reg [1:0] sync_reg;
 
@@ -41,24 +36,21 @@ module uart_rx(
         end
     end
 
-    // UART RX + LED control
+    // UART RX
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            state   <= IDLE;
-            clk_cnt <= 10'd0;
-            bit_idx <= 3'd0;
-            rx_data <= 8'd0;
-
-            led0 <= 1'b0;
-            led1 <= 1'b0;
-            led2 <= 1'b0;
-            led3 <= 1'b0;
+            state    <= IDLE;
+            clk_cnt  <= 10'd0;
+            bit_idx  <= 3'd0;
+            rx_data  <= 8'd0;
+            rx_valid <= 1'b0;
 
         end else begin
             case (state)
                 IDLE: begin
-                    clk_cnt <= 10'd0;
-                    bit_idx <= 3'd0;
+                    clk_cnt  <= 10'd0;
+                    bit_idx  <= 3'd0;
+                    rx_valid <= 1'b0;
 
                     if (uart_rx_sync == 1'b0)
                         state <= START;
@@ -96,15 +88,13 @@ module uart_rx(
                         clk_cnt <= 10'd0;
 
                         if (uart_rx_sync == 1'b1) begin
-                            led0 <= rx_data[0];
-                            led1 <= rx_data[1];
-                            led2 <= rx_data[2];
-                            led3 <= rx_data[3];
+                            rx_valid <= 1'b1;  
                         end
 
                         state <= IDLE;
                     end else begin
                         clk_cnt <= clk_cnt + 10'd1;
+                        rx_valid <= 1'b0;
                     end
                 end
 

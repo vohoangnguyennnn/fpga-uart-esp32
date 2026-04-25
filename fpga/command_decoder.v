@@ -13,7 +13,7 @@ module command_decoder(
         else if (rx_valid) begin
             case (rx_data[7:4])
                 4'h1: led <= rx_data[3:0]; // command LED
-                default: led <= led;
+                default: ;
             endcase
         end
     end
